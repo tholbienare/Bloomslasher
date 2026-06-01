@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLASHWORLD — Map 01 · The Overgrown Garden</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --amber: #e8a040;
+      --burnt: #c4622d;
+      --teal: #1abfbf;
+      --cyan: #00f5ff;
+      --magenta: #ff2d78;
+      --yellow: #ffe033;
+      --cream: #f2e8d0;
+      --black: #1a1a2e;
+      --grain-opacity: 0.14;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "IBM Plex Mono", "Courier New", monospace;
+      background: var(--black);
+      color: var(--cream);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #2a1810 0%, var(--black) 12%, var(--black) 88%, #2a1810 100%);
+    }
+
+    #game-wrap {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      overflow: hidden;
+      box-shadow: 0 0 80px rgba(232, 160, 64, 0.25);
+      border: 1px solid rgba(232, 160, 64, 0.2);
+    }
+
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .grain {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      opacity: var(--grain-opacity);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      animation: grainShift 0.5s steps(4) infinite;
+      mix-blend-mode: overlay;
+    }
+
+    @keyframes grainShift {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-2%, 1%); }
+      50% { transform: translate(1%, -2%); }
+      75% { transform: translate(-1%, -1%); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .vignette {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 19;
+      background:
+        radial-gradient(ellipse 80% 70% at 50% 45%, transparent 30%, rgba(26, 26, 46, 0.5) 100%),
+        linear-gradient(135deg, rgba(196, 98, 45, 0.15) 0%, transparent 40%),
+        linear-gradient(225deg, rgba(26, 191, 191, 0.08) 0%, transparent 50%);
+    }
+
+    .scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.03) 2px,
+        rgba(0, 0, 0, 0.03) 4px
+      );
+    }
+
+    #hud {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .nametag {
+      background: rgba(242, 232, 208, 0.92);
+      color: var(--black);
+      padding: 6px 12px;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-left: 4px solid var(--magenta);
+      box-shadow: 4px 4px 0 rgba(255, 45, 120, 0.35);
+    }
+
+    .expiry-stamp {
+      text-align: right;
+      font-size: 10px;
+      color: var(--amber);
+      line-height: 1.5;
+      text-shadow: 0 0 12px rgba(232, 160, 64, 0.6);
+    }
+
+    .expiry-stamp .date {
+      font-family: "Noto Sans TC", sans-serif;
+      font-size: 13px;
+      color: var(--cyan);
+      letter-spacing: 0.05em;
+    }
+
+    .map-title {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -120%);
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.6s;
+      pointer-events: none;
+    }
+
+    .map-title.show { opacity: 1; }
+
+    .map-title h1 {
+      font-family: "Noto Sans TC", sans-serif;
+      font-size: clamp(18px, 4vw, 28px);
+      font-weight: 700;
+      color: var(--cream);
+      text-shadow: 0 0 20px var(--amber), 2px 2px 0 var(--magenta);
+      letter-spacing: 0.2em;
+    }
+
+    .map-title p {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--amber);
+      font-style: italic;
+      max-width: 320px;
+    }
+
+    .hud-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .stat {
+      background: rgba(26, 26, 46, 0.75);
+      border: 1px solid rgba(232, 160, 64, 0.35);
+      padding: 8px 10px;
+      backdrop-filter: blur(4px);
+    }
+
+    .stat label {
+      display: block;
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      color: var(--teal);
+      margin-bottom: 2px;
+    }
+
+    .stat .val {
+      font-size: 18px;
+      color: var(--yellow);
+      text-shadow: 0 0 8px rgba(255, 224, 51, 0.4);
+    }
+
+    .stat.eco .bar-wrap {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .stat.eco .bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal), var(--cyan));
+      transition: width 0.4s, background 0.4s;
+    }
+
+    .stat.eco.low .bar {
+      background: linear-gradient(90deg, var(--burnt), var(--magenta));
+    }
+
+    .karma-badge {
+      font-size: 10px;
+      color: var(--magenta);
+      margin-top: 2px;
+    }
+
+    #toast {
+      position: absolute;
+      left: 50%;
+      bottom: 22%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 40;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.3s;
+      pointer-events: none;
+      text-align: center;
+      max-width: 90%;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #toast .msg {
+      background: rgba(26, 26, 46, 0.9);
+      border: 1px solid var(--amber);
+      padding: 12px 20px;
+      font-size: 14px;
+      color: var(--cream);
+      box-shadow: 0 0 24px rgba(255, 45, 120, 0.3);
+    }
+
+    #toast .msg.negative {
+      border-color: var(--magenta);
+      color: #ffb8d0;
+    }
+
+    #toast .pts {
+      display: block;
+      margin-top: 4px;
+      font-size: 20px;
+      color: var(--yellow);
+    }
+
+    #toast .msg.negative .pts { color: var(--magenta); }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(26, 26, 46, 0.92);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.5s;
+    }
+
+    .screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .screen h1 {
+      font-family: "Noto Sans TC", sans-serif;
+      font-size: clamp(22px, 5vw, 36px);
+      color: var(--amber);
+      letter-spacing: 0.25em;
+      margin-bottom: 6px;
+      text-shadow: 0 0 30px rgba(232, 160, 64, 0.5);
+    }
+
+    .screen .sub {
+      font-size: 11px;
+      color: var(--teal);
+      letter-spacing: 0.3em;
+      margin-bottom: 24px;
+    }
+
+    .fragment {
+      max-width: 400px;
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--cream);
+      margin-bottom: 28px;
+      font-style: italic;
+      border-left: 2px solid var(--magenta);
+      padding-left: 16px;
+      text-align: left;
+    }
+
+    .screen input {
+      width: min(280px, 90%);
+      padding: 12px 16px;
+      background: rgba(242, 232, 208, 0.08);
+      border: 1px solid var(--amber);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: 14px;
+      margin-bottom: 16px;
+      letter-spacing: 0.1em;
+    }
+
+    .screen input::placeholder { color: rgba(242, 232, 208, 0.4); }
+
+    .screen input:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(0, 245, 255, 0.25);
+    }
+
+    .btn {
+      pointer-events: auto;
+      padding: 12px 32px;
+      background: linear-gradient(135deg, var(--burnt), var(--amber));
+      border: none;
+      color: var(--black);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn:hover {
+      transform: scale(1.03);
+      box-shadow: 0 0 24px rgba(232, 160, 64, 0.5);
+    }
+
+    .mode-pill {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .mode-pill span {
+      font-size: 9px;
+      padding: 4px 8px;
+      border: 1px solid rgba(232, 160, 64, 0.4);
+      color: var(--amber);
+    }
+
+    .mode-pill span.active {
+      background: var(--amber);
+      color: var(--black);
+    }
+
+    .flash-red {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: rgba(255, 45, 120, 0.25);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .flash-red.on { opacity: 1; }
+
+    .companion-pill {
+      position: absolute;
+      top: 60px;
+      right: 18px;
+      z-index: 35;
+      font-size: 10px;
+      padding: 6px 10px;
+      background: rgba(26, 191, 191, 0.2);
+      border: 1px solid var(--teal);
+      color: var(--cyan);
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+
+    .companion-pill.show { opacity: 1; }
+
+    .hint {
+      position: absolute;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      font-size: 10px;
+      color: rgba(242, 232, 208, 0.55);
+      letter-spacing: 0.08em;
+      pointer-events: none;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .proximity-prompt {
+      position: absolute;
+      left: 50%;
+      top: 58%;
+      transform: translateX(-50%);
+      z-index: 36;
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 0.12em;
+      text-shadow: 0 0 12px rgba(0, 245, 255, 0.6);
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .proximity-prompt.show { opacity: 1; }
+
+    .minimap {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      z-index: 35;
+      width: 100px;
+      height: 76px;
+      border: 1px solid rgba(232, 160, 64, 0.4);
+      background: rgba(26, 26, 46, 0.7);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+
+    .minimap.show { opacity: 1; }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .debuff-pill {
+      position: absolute;
+      top: 100px;
+      left: 18px;
+      z-index: 35;
+      font-size: 10px;
+      padding: 6px 10px;
+      background: rgba(196, 98, 45, 0.25);
+      border: 1px solid var(--burnt);
+      color: var(--amber);
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      max-width: 200px;
+      line-height: 1.4;
+    }
+
+    .debuff-pill.show { opacity: 1; }
+
+    #moral-panel {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 45;
+      width: min(420px, 92%);
+      padding: 20px 22px;
+      background: rgba(26, 26, 46, 0.94);
+      border: 1px solid var(--amber);
+      box-shadow: 0 0 40px rgba(255, 45, 120, 0.25), 8px 8px 0 rgba(232, 160, 64, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    #moral-panel.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #moral-panel .moral-tag {
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: var(--magenta);
+      margin-bottom: 8px;
+    }
+
+    #moral-panel .moral-question {
+      font-family: "Noto Sans TC", sans-serif;
+      font-size: 15px;
+      color: var(--cream);
+      line-height: 1.5;
+      margin-bottom: 6px;
+    }
+
+    #moral-panel .moral-scene {
+      font-size: 28px;
+      text-align: center;
+      margin: 10px 0;
+    }
+
+    #moral-panel .moral-sub {
+      font-size: 10px;
+      color: var(--teal);
+      font-style: italic;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .moral-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .moral-btn {
+      text-align: left;
+      padding: 10px 12px;
+      background: rgba(242, 232, 208, 0.06);
+      border: 1px solid rgba(232, 160, 64, 0.45);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      line-height: 1.45;
+    }
+
+    .moral-btn:hover {
+      background: rgba(232, 160, 64, 0.15);
+      border-color: var(--amber);
+    }
+
+    .moral-btn .key {
+      color: var(--cyan);
+      margin-right: 6px;
+    }
+
+    .moral-btn .cost {
+      display: block;
+      font-size: 9px;
+      color: rgba(255, 45, 120, 0.85);
+      margin-top: 4px;
+    }
+
+    .moral-btn.spare-choice .cost { color: rgba(26, 191, 191, 0.9); }
+
+    @media (max-width: 600px) {
+      .hud-bottom { grid-template-columns: 1fr 1fr; }
+      .stat.eco, #conscience-stat { grid-column: span 2; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="game-wrap">
+      <canvas id="canvas"></canvas>
+      <div class="scanlines"></div>
+      <div class="vignette"></div>
+      <div class="grain"></div>
+      <div class="flash-red" id="flash"></div>
+
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="nametag">THE BLADE · <span id="player-name-hud">—</span></div>
+          <div class="expiry-stamp">
+            BEST BEFORE<br />
+            <span class="date" id="expiry-date">01 MAY 1994</span><br />
+            MAP 01 · GARDEN
+          </div>
+        </div>
+        <div class="map-title" id="map-title">
+          <h1>過度生長的花園</h1>
+          <h1 style="font-size: 14px; letter-spacing: 0.35em; margin-top: 4px;">THE OVERGROWN GARDEN</h1>
+          <p>"Walk in. Look around. Slash what needs cutting."</p>
+        </div>
+        <div class="hud-bottom">
+          <div class="stat">
+            <label>SLASH SCORE</label>
+            <span class="val" id="score">0</span>
+            <span class="karma-badge" id="karma">×1.0</span>
+          </div>
+          <div class="stat">
+            <label>GOAL</label>
+            <span class="val" style="font-size: 14px;">400</span>
+          </div>
+          <div class="stat eco" id="eco-stat">
+            <label>ECOSYSTEM</label>
+            <span class="val" id="eco-val">100%</span>
+            <div class="bar-wrap"><div class="bar" id="eco-bar" style="width: 100%"></div></div>
+          </div>
+          <div class="stat" id="conscience-stat">
+            <label>CONSCIENCE</label>
+            <span class="val" id="conscience-val" style="font-size: 14px;">100%</span>
+            <div class="bar-wrap"><div class="bar" id="conscience-bar" style="width: 100%; background: linear-gradient(90deg, #c4622d, #e8a040);"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast"><div class="msg"><span id="toast-text"></span><span class="pts" id="toast-pts"></span></div></div>
+      <div class="companion-pill" id="frog-pill">🐸 FROG COMPANION · warns before bad targets</div>
+      <p class="hint hidden" id="hint">
+        ↑↓←→ walk · SPACE slash · <strong style="color:#e8a040">purple rings = moral choice (1 or 2)</strong><br />
+        E spare 🐸 · Avoid 🍎 🪺 🐝 — both choices can hurt
+      </p>
+      <p class="proximity-prompt hidden" id="prox-prompt"></p>
+      <p class="debuff-pill hidden" id="debuff-pill"></p>
+      <div id="moral-panel" aria-hidden="true">
+        <p class="moral-tag">⚖ MORAL CHOICE — NO CLEAN ANSWER</p>
+        <p class="moral-scene" id="moral-scene"></p>
+        <p class="moral-question" id="moral-question"></p>
+        <p class="moral-sub" id="moral-sub"></p>
+        <div class="moral-choices">
+          <button type="button" class="moral-btn" id="moral-slash">
+            <span class="key">[1]</span><span id="moral-slash-label"></span>
+            <span class="cost" id="moral-slash-cost"></span>
+          </button>
+          <button type="button" class="moral-btn spare-choice" id="moral-spare">
+            <span class="key">[2]</span><span id="moral-spare-label"></span>
+            <span class="cost" id="moral-spare-cost"></span>
+          </button>
+        </div>
+      </div>
+      <div class="minimap hidden" id="minimap-wrap">
+        <canvas id="minimap-canvas" width="100" height="76"></canvas>
+      </div>
+
+      <div class="screen" id="screen-start">
+        <h1>SLASHWORLD</h1>
+        <p class="sub">FILM MODE · MAP 01 · WALK & SLASH</p>
+        <p class="fragment">"Sometimes both choices hurt. The garden still asks you to pick one."</p>
+        <div class="mode-pill">
+          <span class="active">FILM</span>
+          <span>NEON</span>
+          <span>INK</span>
+          <span>PASTEL</span>
+          <span>RAINBOW</span>
+        </div>
+        <input type="text" id="player-name" placeholder="YOUR NAME (THE BLADE)" maxlength="16" autocomplete="off" />
+        <button class="btn" id="btn-start">ENTER THE GARDEN</button>
+      </div>
+
+      <div class="screen hidden" id="screen-win">
+        <h1>MAP COMPLETE</h1>
+        <p class="sub">SCORE ≥ 400 · MAP 02 UNLOCKS (PROTOTYPE)</p>
+        <p class="fragment" id="win-text"></p>
+        <button class="btn" id="btn-replay">SLASH AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  "use strict";
+
+  const WIN_SCORE = 400;
+  const GOAL_ECO_MIN = 70;
+  const WORLD_W = 2400;
+  const WORLD_H = 2000;
+  const PLAYER_SPEED = 240;
+  const PLAYER_R = 18;
+  const SLASH_RANGE = 88;
+  const SPARE_RANGE = 95;
+
+  const POSITIVE = [
+    { id: "grass", emoji: "🌾", label: "Tall grass", pts: 5, fact: "Swish! 🌾" },
+    { id: "weed", emoji: "🌿", label: "Weeds", pts: 8, fact: "Take THAT, nettle!" },
+    { id: "vine", emoji: "🌱", label: "Invasive vine", pts: 12, fact: "The fence says thank you." },
+    { id: "branch", emoji: "🪵", label: "Dead branch", pts: 10, fact: "Out with the old!" },
+    { id: "hedge", emoji: "✂️", label: "Overgrown hedge", pts: 15, fact: "Topiary time! ✂️" },
+    { id: "dandelion", emoji: "🌼", label: "Dandelion clock", pts: 25, fact: "Make a wish! 🌬️" },
+  ];
+
+  const NEGATIVE = [
+    { id: "tree", emoji: "🍎", label: "Fruit tree", pts: -50, fact: "That took YEARS to grow!" },
+    { id: "nest", emoji: "🪺", label: "Bird nest", pts: -80, fact: "The birds are giving you a look." },
+    { id: "hive", emoji: "🐝", label: "Beehive", pts: -100, fact: "The bees are NOT happy." },
+    { id: "drey", emoji: "🐿️", label: "Squirrel drey", pts: -60, fact: "That was someone's winter home!" },
+    { id: "flowers", emoji: "🦋", label: "Wildflower patch", pts: -30, fact: "Butterflies needed that!" },
+  ];
+
+  /** Both options hurt — player must pick one */
+  const MORAL_DILEMMAS = [
+    {
+      id: "weed_insects",
+      emoji: "🌿",
+      extraEmoji: "🪲",
+      label: "Wild weeds",
+      x: 1210, y: 1240,
+      question: "Thick wild weeds block the path. Beetles have nested inside.",
+      sub: "Cut them, or let them grow. There is no harmless way through.",
+      slash: {
+        label: "CUT THE WEEDS",
+        costText: "+14 pts · ecosystem −14 · insects lost",
+        fact: "The weeds fall. So do the beetles. The garden goes quiet in a way you didn't want.",
+        pts: 14,
+        ecosystem: -14,
+        conscience: -10,
+      },
+      spare: {
+        label: "LET THEM GROW",
+        costText: "no pts · ecosystem −6 · you move slower (weeds tangle your boots)",
+        fact: "The insects keep their home. The garden grows around you — slower now, thicker later.",
+        pts: 0,
+        ecosystem: -6,
+        conscience: -5,
+        debuff: { growthSlow: 28, label: "Weeds tangle the path — movement slowed" },
+      },
+    },
+    {
+      id: "hedge_sparrow",
+      emoji: "🌳",
+      extraEmoji: "🐦",
+      label: "Overgrown hedge",
+      x: 1120, y: 1020,
+      question: "A hedge has swallowed the walkway. You hear sparrows inside — they built in while no one was looking.",
+      sub: "Trim it for points, or squeeze past and accept the tangle.",
+      slash: {
+        label: "TRIM THE HEDGE",
+        costText: "+16 pts · ecosystem −16 · nest disturbed",
+        fact: "Clean edges. The sparrows burst out in a grey cloud. They won't come back this season.",
+        pts: 16,
+        ecosystem: -16,
+        conscience: -12,
+      },
+      spare: {
+        label: "SQUEEZE PAST",
+        costText: "−12 pts · ecosystem −4 · karma chain breaks",
+        fact: "You didn't cut — but you didn't really leave it alone either. The hedge wins a little more ground.",
+        pts: -12,
+        ecosystem: -4,
+        conscience: -6,
+        breakKarma: true,
+      },
+    },
+    {
+      id: "rotten_log",
+      emoji: "🪵",
+      extraEmoji: "🐛",
+      label: "Rotting log",
+      x: 1380, y: 820,
+      question: "A fallen log rots across the trail. Grubs and beetles live in the damp wood.",
+      sub: "Clear the path, or step over and let the rot spread.",
+      slash: {
+        label: "CHOP THE LOG",
+        costText: "+12 pts · ecosystem −12 · grubs scattered",
+        fact: "The log splits. A hundred small lives spill into the mulch. The path is clear. You feel it.",
+        pts: 12,
+        ecosystem: -12,
+        conscience: -9,
+      },
+      spare: {
+        label: "STEP OVER IT",
+        costText: "−8 pts · ecosystem −8 · rot spreads (score gain −20% for a while)",
+        fact: "You left the log. Moss climbs faster now. Your next cuts feel less rewarding — the garden remembers.",
+        pts: -8,
+        ecosystem: -8,
+        conscience: -4,
+        debuff: { scorePenalty: 22, label: "Rot spreads — score gains reduced" },
+      },
+    },
+  ];
+
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+  const mmCanvas = document.getElementById("minimap-canvas");
+  const mmCtx = mmCanvas.getContext("2d");
+  const wrap = document.getElementById("game-wrap");
+
+  let W = 960, H = 540;
+  let playerName = "BLADE";
+  let score = 0;
+  let ecosystem = 100;
+  let karmaChain = 0;
+  let karmaMult = 1;
+  let targets = [];
+  let worldDecor = [];
+  let trail = [];
+  let isSlashing = false;
+  let gameActive = false;
+  let frogCompanion = false;
+  let time = 0;
+  let conscience = 100;
+  let dilemmaLock = false;
+  let activeMoralTarget = null;
+  let decisionLog = [];
+  let debuffs = { growthSlow: 0, scorePenalty: 0, label: "" };
+
+  const player = { x: WORLD_W / 2, y: WORLD_H - 140, vx: 0, vy: 0, facing: { x: 0, y: -1 } };
+  const keys = {};
+
+  const el = {
+    start: document.getElementById("screen-start"),
+    win: document.getElementById("screen-win"),
+    hud: document.getElementById("hud"),
+    hint: document.getElementById("hint"),
+    prox: document.getElementById("prox-prompt"),
+    minimap: document.getElementById("minimap-wrap"),
+    score: document.getElementById("score"),
+    karma: document.getElementById("karma"),
+    ecoVal: document.getElementById("eco-val"),
+    ecoBar: document.getElementById("eco-bar"),
+    ecoStat: document.getElementById("eco-stat"),
+    toast: document.getElementById("toast"),
+    toastText: document.getElementById("toast-text"),
+    toastPts: document.getElementById("toast-pts"),
+    flash: document.getElementById("flash"),
+    mapTitle: document.getElementById("map-title"),
+    playerHud: document.getElementById("player-name-hud"),
+    expiry: document.getElementById("expiry-date"),
+    frogPill: document.getElementById("frog-pill"),
+    winText: document.getElementById("win-text"),
+    moralPanel: document.getElementById("moral-panel"),
+    moralScene: document.getElementById("moral-scene"),
+    moralQuestion: document.getElementById("moral-question"),
+    moralSub: document.getElementById("moral-sub"),
+    moralSlashLabel: document.getElementById("moral-slash-label"),
+    moralSlashCost: document.getElementById("moral-slash-cost"),
+    moralSpareLabel: document.getElementById("moral-spare-label"),
+    moralSpareCost: document.getElementById("moral-spare-cost"),
+    moralSlashBtn: document.getElementById("moral-slash"),
+    moralSpareBtn: document.getElementById("moral-spare"),
+    debuffPill: document.getElementById("debuff-pill"),
+    conscienceVal: document.getElementById("conscience-val"),
+    conscienceBar: document.getElementById("conscience-bar"),
+  };
+
+  function resize() {
+    const rect = wrap.getBoundingClientRect();
+    W = Math.floor(rect.width);
+    H = Math.floor(rect.height);
+    canvas.width = W;
+    canvas.height = H;
+  }
+
+  function cam() {
+    let cx = player.x - W / 2;
+    let cy = player.y - H / 2;
+    cx = Math.max(0, Math.min(WORLD_W - W, cx));
+    cy = Math.max(0, Math.min(WORLD_H - H, cy));
+    return { x: cx, y: cy };
+  }
+
+  function worldToScreen(wx, wy) {
+    const c = cam();
+    return { x: wx - c.x, y: wy - c.y };
+  }
+
+  function screenToWorld(sx, sy) {
+    const c = cam();
+    return { x: sx + c.x, y: sy + c.y };
+  }
+
+  function distToPlayer(t) {
+    return Math.hypot(t.x - player.x, t.y - player.y);
+  }
+
+  function depthScale(t) {
+    const d = distToPlayer(t);
+    return Math.max(0.45, Math.min(1.35, 1.4 - d / 320));
+  }
+
+  function buildGarden() {
+    worldDecor = [
+      { type: "gate", x: WORLD_W / 2, y: WORLD_H - 60, w: 200, h: 40 },
+      { type: "path", points: [
+        [WORLD_W / 2, WORLD_H - 100],
+        [WORLD_W / 2, WORLD_H - 400],
+        [WORLD_W / 2 - 80, WORLD_H - 700],
+        [WORLD_W / 2, WORLD_H - 1000],
+        [WORLD_W / 2 + 120, WORLD_H - 1300],
+        [WORLD_W / 2, WORLD_H - 1600],
+      ]},
+      { type: "pond", x: 1750, y: 1050, r: 90 },
+      { type: "oak", x: 1850, y: 520, r: 70 },
+      { type: "fence", x: 400, y: 800, w: 500, h: 20 },
+      { type: "house", x: 200, y: WORLD_H - 200, w: 180, h: 120 },
+      { type: "cat", x: WORLD_W - 180, y: 280 },
+    ];
+
+    const placements = [
+      // Lawn clutter — positive (along path & beds)
+      { def: POSITIVE[0], x: 1080, y: 1680 }, { def: POSITIVE[0], x: 1320, y: 1650 },
+      { def: POSITIVE[0], x: 1150, y: 1580 }, { def: POSITIVE[0], x: 1280, y: 1520 },
+      { def: POSITIVE[1], x: 1480, y: 1480 },
+      { def: POSITIVE[1], x: 820, y: 1380 }, { def: POSITIVE[1], x: 1520, y: 1350 },
+      { def: POSITIVE[2], x: 420, y: 820 }, { def: POSITIVE[2], x: 480, y: 760 },
+      { def: POSITIVE[3], x: 700, y: 1200 }, { def: POSITIVE[3], x: 1650, y: 1180 },
+      { def: POSITIVE[4], x: 1050, y: 1100 }, { def: POSITIVE[4], x: 1380, y: 1080 },
+      { def: POSITIVE[4], x: 1200, y: 980 },
+      { def: POSITIVE[5], x: 1100, y: 900 }, { def: POSITIVE[5], x: 1250, y: 880 },
+      { def: POSITIVE[5], x: 1180, y: 750 },
+      { def: POSITIVE[0], x: 1000, y: 1350 }, { def: POSITIVE[0], x: 1400, y: 1280 },
+      { def: POSITIVE[1], x: 950, y: 1050 }, { def: POSITIVE[3], x: 1500, y: 1000 },
+      { def: POSITIVE[0], x: 1080, y: 620 }, { def: POSITIVE[1], x: 1320, y: 580 },
+      { def: POSITIVE[4], x: 1180, y: 480 }, { def: POSITIVE[5], x: 1050, y: 400 },
+      // Protected — negative
+      { def: NEGATIVE[0], x: 550, y: 1100, label: "Apple tree" },
+      { def: NEGATIVE[1], x: 720, y: 950 },
+      { def: NEGATIVE[2], x: 450, y: 780 },
+      { def: NEGATIVE[3], x: 1880, y: 500 },
+      { def: NEGATIVE[4], x: 650, y: 650 },
+      { def: NEGATIVE[4], x: 1550, y: 720 },
+      // Frog secret by pond
+      { type: "frog", x: 1720, y: 1020 },
+    ];
+
+    const placementTargets = placements.map((p, i) => {
+      if (p.type === "frog") {
+        return {
+          uid: `frog-${i}`,
+          type: "frog",
+          spareOnly: true,
+          underLily: true,
+          emoji: "🐸",
+          label: "Hidden frog",
+          pts: 0,
+          fact: "You spared the frog. It croaks gratefully.",
+          x: p.x, y: p.y,
+          r: 32,
+          slashed: false,
+        };
+      }
+      const def = p.def;
+      const isNeg = NEGATIVE.includes(def);
+      return {
+        uid: `${def.id}-${i}`,
+        ...def,
+        type: isNeg ? "negative" : "positive",
+        x: p.x,
+        y: p.y,
+        r: isNeg ? 38 : 30,
+        slashed: false,
+        spawnT: 0,
+      };
+    });
+
+    const dilemmaTargets = MORAL_DILEMMAS.map((d) => ({
+      uid: `dilemma-${d.id}`,
+      type: "dilemma",
+      dilemmaId: d.id,
+      emoji: d.emoji,
+      extraEmoji: d.extraEmoji,
+      label: d.label,
+      question: d.question,
+      sub: d.sub,
+      dilemmaSlash: d.slash,
+      dilemmaSpare: d.spare,
+      x: d.x,
+      y: d.y,
+      r: 40,
+      slashed: false,
+      spawnT: 0,
+    }));
+
+    targets = [...placementTargets, ...dilemmaTargets];
+  }
+
+  function karmaTier() {
+    if (karmaChain >= 12) return 3;
+    if (karmaChain >= 6) return 2;
+    if (karmaChain >= 3) return 1.5;
+    return 1;
+  }
+
+  function updateKarma() {
+    karmaMult = karmaTier();
+    el.karma.textContent = karmaMult > 1 ? `×${karmaMult} KARMA` : "×1.0";
+  }
+
+  function showToast(text, pts, negative) {
+    const msg = el.toast.querySelector(".msg");
+    msg.classList.toggle("negative", negative);
+    el.toastText.textContent = text;
+    el.toastPts.textContent = pts > 0 ? `+${pts}` : pts === 0 ? "" : `${pts}`;
+    el.toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.toast.classList.remove("show"), 1400);
+  }
+
+  function flashNegative() {
+    el.flash.classList.add("on");
+    setTimeout(() => el.flash.classList.remove("on"), 180);
+  }
+
+  function updateHud() {
+    el.score.textContent = score;
+    el.ecoVal.textContent = `${Math.round(ecosystem)}%`;
+    el.ecoBar.style.width = `${ecosystem}%`;
+    el.ecoStat.classList.toggle("low", ecosystem < GOAL_ECO_MIN);
+    el.conscienceVal.textContent = `${Math.round(conscience)}%`;
+    el.conscienceBar.style.width = `${conscience}%`;
+  }
+
+  function getSpeedMultiplier() {
+    let m = 1;
+    if (debuffs.growthSlow > 0) m *= 0.62;
+    return m;
+  }
+
+  function getScoreMultiplier() {
+    if (debuffs.scorePenalty > 0) return 0.8;
+    return 1;
+  }
+
+  function updateDebuffs(dt) {
+    if (debuffs.growthSlow > 0) debuffs.growthSlow = Math.max(0, debuffs.growthSlow - dt);
+    if (debuffs.scorePenalty > 0) debuffs.scorePenalty = Math.max(0, debuffs.scorePenalty - dt);
+    if (debuffs.growthSlow > 0 || debuffs.scorePenalty > 0) {
+      el.debuffPill.textContent = debuffs.label + (debuffs.growthSlow > 0 ? ` (${Math.ceil(debuffs.growthSlow)}s)` : "");
+      el.debuffPill.classList.add("show");
+    } else {
+      el.debuffPill.classList.remove("show");
+      debuffs.label = "";
+    }
+  }
+
+  function showMoralToast(text, pts) {
+    const msg = el.toast.querySelector(".msg");
+    msg.classList.add("negative");
+    el.toastText.textContent = text;
+    el.toastPts.textContent = pts !== 0 ? (pts > 0 ? `+${pts}` : `${pts}`) : "—";
+    el.toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
+  }
+
+  function openMoralPanel(t) {
+    if (t.slashed || activeMoralTarget) return;
+    activeMoralTarget = t;
+    dilemmaLock = true;
+    el.moralScene.textContent = `${t.emoji}  ${t.extraEmoji || "⚖"}`;
+    el.moralQuestion.textContent = t.question;
+    el.moralSub.textContent = t.sub;
+    el.moralSlashLabel.textContent = t.dilemmaSlash.label;
+    el.moralSlashCost.textContent = t.dilemmaSlash.costText;
+    el.moralSpareLabel.textContent = t.dilemmaSpare.label;
+    el.moralSpareCost.textContent = t.dilemmaSpare.costText;
+    el.moralPanel.classList.add("show");
+    el.moralPanel.setAttribute("aria-hidden", "false");
+    el.prox.classList.remove("show");
+  }
+
+  function closeMoralPanel() {
+    dilemmaLock = false;
+    activeMoralTarget = null;
+    el.moralPanel.classList.remove("show");
+    el.moralPanel.setAttribute("aria-hidden", "true");
+  }
+
+  function applyMoralChoice(choiceKey) {
+    const t = activeMoralTarget;
+    if (!t || t.slashed) return;
+    const choice = choiceKey === "slash" ? t.dilemmaSlash : t.dilemmaSpare;
+
+    t.slashed = true;
+    t.deathT = time;
+    t.resolvedChoice = choiceKey;
+
+    let pts = choice.pts || 0;
+    if (pts > 0) {
+      const mult = getScoreMultiplier();
+      pts = Math.round(pts * mult * karmaMult);
+      if (choiceKey === "slash") {
+        karmaChain++;
+      }
+    } else {
+      if (choice.breakKarma) {
+        karmaChain = 0;
+        karmaMult = 1;
+      }
+    }
+
+    score += pts;
+    ecosystem = Math.max(0, Math.min(100, ecosystem + (choice.ecosystem || 0)));
+    conscience = Math.max(0, Math.min(100, conscience + (choice.conscience || 0)));
+
+    if (choice.debuff) {
+      if (choice.debuff.growthSlow) debuffs.growthSlow = Math.max(debuffs.growthSlow, choice.debuff.growthSlow);
+      if (choice.debuff.scorePenalty) debuffs.scorePenalty = Math.max(debuffs.scorePenalty, choice.debuff.scorePenalty);
+      debuffs.label = choice.debuff.label || debuffs.label;
+    }
+
+    decisionLog.push({
+      id: t.dilemmaId,
+      label: t.label,
+      picked: choiceKey,
+      pickedLabel: choice.label,
+    });
+
+    flashNegative();
+    showMoralToast(choice.fact, choice.pts || 0);
+    updateKarma();
+    updateHud();
+    closeMoralPanel();
+    checkWin();
+  }
+
+  function nearestDilemma() {
+    let best = null;
+    let bestD = SLASH_RANGE + 999;
+    for (const t of targets) {
+      if (t.type !== "dilemma" || t.slashed) continue;
+      const d = distToPlayer(t) - t.r;
+      if (d < bestD && d < SLASH_RANGE + 20) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  function checkMoralProximity() {
+    if (activeMoralTarget) return;
+    const d = nearestDilemma();
+    if (d && distToPlayer(d) < SLASH_RANGE + d.r + 10) {
+      openMoralPanel(d);
+    }
+  }
+
+  function applySlash(t) {
+    if (t.slashed || t.spareOnly) return;
+    if (t.type === "dilemma") {
+      openMoralPanel(t);
+      return;
+    }
+    if (distToPlayer(t) > SLASH_RANGE + t.r) return;
+
+    t.slashed = true;
+    t.deathT = time;
+
+    if (t.type === "positive") {
+      const base = t.pts;
+      const bonus = Math.round(base * (karmaMult - 1));
+      let total = base + bonus;
+      total = Math.round(total * getScoreMultiplier());
+      score += total;
+      karmaChain++;
+      updateKarma();
+      showToast(t.fact, total, false);
+    } else {
+      score += t.pts;
+      karmaChain = 0;
+      karmaMult = 1;
+      updateKarma();
+      ecosystem = Math.max(0, ecosystem + t.pts / 50);
+      flashNegative();
+      showToast(t.fact, t.pts, true);
+    }
+
+    updateHud();
+    checkWin();
+  }
+
+  function spareFrog(t) {
+    if (!t.spareOnly || t.slashed || t.spared) return;
+    if (distToPlayer(t) > SPARE_RANGE + t.r) return;
+    t.spared = true;
+    t.slashed = true;
+    t.deathT = time;
+    frogCompanion = true;
+    el.frogPill.classList.add("show");
+    showToast("🐸 FROG COMPANION — croaks before bad targets appear", 0, false);
+    ecosystem = Math.min(100, ecosystem + 5);
+    updateHud();
+  }
+
+  function checkWin() {
+    if (score >= WIN_SCORE && gameActive) endWin();
+  }
+
+  function endWin() {
+    if (!gameActive) return;
+    gameActive = false;
+    const ecoNote = ecosystem >= GOAL_ECO_MIN
+      ? "Ecosystem healthy. Map 02 would unlock vivid."
+      : "Ecosystem strained — Map 02 would show alien vines creeping in.";
+    let moralSummary = "";
+    if (decisionLog.length) {
+      moralSummary = " Moral choices: " + decisionLog.map((d) =>
+        `${d.label} → ${d.pickedLabel}`
+      ).join("; ") + ".";
+    }
+    el.winText.textContent =
+      `${playerName}, you walked the whole garden and scored ${score}. ` +
+      `Conscience at ${Math.round(conscience)}%. ` +
+      (frogCompanion ? "The frog travels with you now. " : "A frog still waits by the pond. ") +
+      ecoNote + moralSummary;
+    el.win.classList.remove("hidden");
+  }
+
+  function nearestSlashable() {
+    let best = null;
+    let bestD = SLASH_RANGE + 999;
+    for (const t of targets) {
+      if (t.slashed || t.spareOnly || t.type === "dilemma") continue;
+      const d = distToPlayer(t) - t.r;
+      if (d < bestD && d < SLASH_RANGE) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  function slashInRange() {
+    const dilemma = nearestDilemma();
+    if (dilemma) {
+      openMoralPanel(dilemma);
+      return;
+    }
+    const t = nearestSlashable();
+    if (t) applySlash(t);
+  }
+
+  function segmentHitWorld(x1, y1, x2, y2, cx, cy, r) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 1) return Math.hypot(cx - x1, cy - y1) < r + 20;
+    let t = ((cx - x1) * dx + (cy - y1) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const px = x1 + t * dx, py = y1 + t * dy;
+    return Math.hypot(cx - px, cy - py) < r + 20;
+  }
+
+  function processTrailWorld() {
+    if (trail.length < 2) return;
+    for (let i = 1; i < trail.length; i++) {
+      const a = trail[i - 1], b = trail[i];
+      for (const t of targets) {
+        if (t.slashed || t.spareOnly) continue;
+        if (distToPlayer(t) > SLASH_RANGE + t.r + 40) continue;
+        if (segmentHitWorld(a.wx, a.wy, b.wx, b.wy, t.x, t.y, t.r)) {
+          if (t.type === "dilemma") openMoralPanel(t);
+          else applySlash(t);
+        }
+      }
+    }
+  }
+
+  function updateProximityPrompt() {
+    if (dilemmaLock) return;
+    const frog = targets.find(t => t.spareOnly && !t.slashed);
+    if (frog && distToPlayer(frog) < SPARE_RANGE + frog.r) {
+      el.prox.textContent = "🪷 FROG NEARBY — PRESS E TO SPARE";
+      el.prox.classList.add("show");
+      return;
+    }
+    const dilemma = nearestDilemma();
+    if (dilemma) {
+      el.prox.textContent = `⚖ ${dilemma.label.toUpperCase()} — WALK CLOSER · CHOOSE 1 OR 2`;
+      el.prox.classList.add("show");
+      return;
+    }
+    const near = nearestSlashable();
+    if (near) {
+      const warn = near.type === "negative" ? " · CAREFUL!" : "";
+      el.prox.textContent = `${near.emoji} ${near.label.toUpperCase()} — SPACE OR SLASH${warn}`;
+      el.prox.classList.add("show");
+      return;
+    }
+    el.prox.classList.remove("show");
+  }
+
+  function handleMovement(dt) {
+    if (dilemmaLock) {
+      player.vx = 0;
+      player.vy = 0;
+      return;
+    }
+    let mx = 0, my = 0;
+    if (keys.ArrowUp || keys.w || keys.W) my -= 1;
+    if (keys.ArrowDown || keys.s || keys.S) my += 1;
+    if (keys.ArrowLeft || keys.a || keys.A) mx -= 1;
+    if (keys.ArrowRight || keys.d || keys.D) mx += 1;
+
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my) || 1;
+      const spd = PLAYER_SPEED * getSpeedMultiplier();
+      player.vx = (mx / len) * spd;
+      player.vy = (my / len) * spd;
+      player.facing.x = mx / len;
+      player.facing.y = my / len;
+    } else {
+      player.vx *= 0.7;
+      player.vy *= 0.7;
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    player.x = Math.max(PLAYER_R + 20, Math.min(WORLD_W - PLAYER_R - 20, player.x));
+    player.y = Math.max(PLAYER_R + 20, Math.min(WORLD_H - PLAYER_R - 20, player.y));
+  }
+
+  function drawWorldBackground() {
+    const c = cam();
+
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#4a3520");
+    g.addColorStop(0.4, "#5c7a42");
+    g.addColorStop(0.7, "#3d5c32");
+    g.addColorStop(1, "#2a4028");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(-c.x, -c.y);
+
+    ctx.fillStyle = "#6b8f4e";
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+  ctx.fillStyle = "rgba(90, 120, 60, 0.35)";
+    for (let gy = 0; gy < WORLD_H; gy += 80) {
+      for (let gx = 0; gx < WORLD_W; gx += 80) {
+        if ((gx + gy) % 160 === 0) {
+          ctx.fillRect(gx, gy, 40, 40);
+        }
+      }
+    }
+
+    const pond = worldDecor.find(d => d.type === "pond");
+    if (pond) {
+      const pg = ctx.createRadialGradient(pond.x, pond.y, 0, pond.x, pond.y, pond.r);
+      pg.addColorStop(0, "rgba(26, 191, 191, 0.5)");
+      pg.addColorStop(1, "rgba(26, 26, 46, 0.3)");
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.ellipse(pond.x, pond.y, pond.r * 1.2, pond.r, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const path = worldDecor.find(d => d.type === "path");
+    if (path) {
+      ctx.strokeStyle = "rgba(196, 98, 45, 0.35)";
+      ctx.lineWidth = 70;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      path.points.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(pt[0], pt[1]);
+        else ctx.lineTo(pt[0], pt[1]);
+      });
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(232, 160, 64, 0.2)";
+      ctx.lineWidth = 40;
+      ctx.stroke();
+    }
+
+    const fence = worldDecor.find(d => d.type === "fence");
+    if (fence) {
+      ctx.fillStyle = "rgba(90, 60, 40, 0.8)";
+      ctx.fillRect(fence.x, fence.y, fence.w, fence.h);
+    }
+
+    const house = worldDecor.find(d => d.type === "house");
+    if (house) {
+      ctx.fillStyle = "rgba(60, 45, 35, 0.9)";
+      ctx.fillRect(house.x, house.y, house.w, house.h);
+      ctx.fillStyle = "rgba(196, 98, 45, 0.6)";
+      ctx.beginPath();
+      ctx.moveTo(house.x - 20, house.y);
+      ctx.lineTo(house.x + house.w / 2, house.y - 60);
+      ctx.lineTo(house.x + house.w + 20, house.y);
+      ctx.fill();
+    }
+
+    const oak = worldDecor.find(d => d.type === "oak");
+    if (oak) {
+      ctx.font = `${oak.r * 2.2}px serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("🌳", oak.x, oak.y);
+    }
+
+    const gate = worldDecor.find(d => d.type === "gate");
+    if (gate) {
+      ctx.fillStyle = "rgba(26, 26, 46, 0.5)";
+      ctx.fillRect(gate.x - gate.w / 2, gate.y - 10, gate.w, gate.h);
+      ctx.font = "12px 'IBM Plex Mono', monospace";
+      ctx.fillStyle = "rgba(255, 224, 51, 0.7)";
+      ctx.textAlign = "center";
+      ctx.fillText("↑ WALK IN", gate.x, gate.y + 14);
+    }
+
+    ctx.globalAlpha = 0.4;
+    const sunX = WORLD_W * 0.78, sunY = 200;
+    const sun = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 500);
+    sun.addColorStop(0, "rgba(255, 200, 80, 0.8)");
+    sun.addColorStop(1, "transparent");
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function drawTargets() {
+    const c = cam();
+    const sorted = [...targets].filter(t => !t.slashed || (t.deathT && time - t.deathT < 0.5))
+      .sort((a, b) => a.y - b.y);
+
+    for (const t of sorted) {
+      const sx = t.x - c.x;
+      const sy = t.y - c.y;
+      if (sx < -80 || sx > W + 80 || sy < -80 || sy > H + 80) continue;
+
+      const scale = depthScale(t);
+      const d = distToPlayer(t);
+      const inRange = d < SLASH_RANGE + t.r;
+      const alpha = t.slashed ? Math.max(0, 1 - (time - (t.deathT || 0)) * 2) : 1;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.globalAlpha = alpha;
+
+      if (inRange && !t.slashed) {
+        if (t.type === "dilemma") {
+          ctx.strokeStyle = "rgba(180, 100, 255, 0.85)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 4]);
+        } else {
+          ctx.strokeStyle = t.type === "negative"
+            ? "rgba(255, 45, 120, 0.6)"
+            : "rgba(0, 245, 255, 0.5)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([]);
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, t.r * scale + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (t.type === "dilemma" && !t.slashed) {
+        ctx.font = `${22 * scale}px serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(t.extraEmoji || "⚖", 22 * scale, -18 * scale);
+      }
+
+      if (t.underLily && !t.slashed) {
+        ctx.font = `${38 * scale}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🪷", 0, 4);
+      }
+
+      if (t.type === "negative") {
+        ctx.shadowColor = "#ff2d78";
+        ctx.shadowBlur = inRange ? 20 : 8;
+      }
+
+      ctx.font = `${t.r * 1.5 * scale}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t.emoji, 0, 0);
+      ctx.shadowBlur = 0;
+
+      if (t.slashed && t.deathT) {
+        const p = time - t.deathT;
+        ctx.fillStyle = t.type === "negative" ? "#ff2d78" : "#ffe033";
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + p * 5;
+          ctx.fillRect(Math.cos(ang) * p * 60, Math.sin(ang) * p * 60, 4, 4);
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function drawPlayer() {
+    const c = cam();
+    const sx = player.x - c.x;
+    const sy = player.y - c.y;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    ctx.fillStyle = "rgba(255, 224, 51, 0.15)";
+    ctx.beginPath();
+    ctx.arc(0, 0, SLASH_RANGE, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(232, 160, 64, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const fx = player.facing.x * 22;
+    const fy = player.facing.y * 22;
+    ctx.strokeStyle = "rgba(255, 224, 51, 0.9)";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#ff2d78";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(fx * 0.3, fy * 0.3);
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.font = "28px serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🔪", 0, 0);
+
+    ctx.font = "9px 'IBM Plex Mono', monospace";
+    ctx.fillStyle = "rgba(242, 232, 208, 0.6)";
+    ctx.fillText("YOU", 0, 22);
+
+    ctx.restore();
+  }
+
+  function drawTrail() {
+    if (trail.length < 2) return;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let i = 1; i < trail.length; i++) {
+      const alpha = i / trail.length;
+      const a = trail[i - 1], b = trail[i];
+      ctx.strokeStyle = `rgba(255, 224, 51, ${alpha * 0.75})`;
+      ctx.lineWidth = 7 * alpha;
+      ctx.shadowColor = "#ff2d78";
+      ctx.shadowBlur = 10 * alpha;
+      ctx.beginPath();
+      ctx.moveTo(a.sx, a.sy);
+      ctx.lineTo(b.sx, b.sy);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(0, 245, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const first = trail[0];
+    ctx.moveTo(first.sx, first.sy);
+    for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i].sx, trail[i].sy);
+    ctx.stroke();
+  }
+
+  function drawMinimap() {
+    if (!gameActive) return;
+    mmCtx.fillStyle = "rgba(26, 26, 46, 0.9)";
+    mmCtx.fillRect(0, 0, 100, 76);
+    const sx = 100 / WORLD_W;
+    const sy = 76 / WORLD_H;
+
+    mmCtx.fillStyle = "#5a7a42";
+    mmCtx.fillRect(0, 0, 100, 76);
+
+    for (const t of targets) {
+      if (t.slashed) continue;
+      if (t.type === "dilemma") mmCtx.fillStyle = "#b464ff";
+      else if (t.type === "negative") mmCtx.fillStyle = "#ff2d78";
+      else if (t.spareOnly) mmCtx.fillStyle = "#1abfbf";
+      else mmCtx.fillStyle = "#ffe033";
+      mmCtx.fillRect(t.x * sx - 1, t.y * sy - 1, 3, 3);
+    }
+
+    mmCtx.fillStyle = "#00f5ff";
+    mmCtx.beginPath();
+    mmCtx.arc(player.x * sx, player.y * sy, 3, 0, Math.PI * 2);
+    mmCtx.fill();
+  }
+
+  function update(dt) {
+    time += dt;
+    if (!gameActive) return;
+
+    updateDebuffs(dt);
+    handleMovement(dt);
+    checkMoralProximity();
+    updateProximityPrompt();
+
+    if (trail.length > 0) {
+      for (let i = 0; i < trail.length; i++) trail[i].age = (trail[i].age || 0) + dt;
+      trail = trail.filter(p => p.age < 0.22);
+    }
+
+    targets = targets.filter(t => {
+      if (t.slashed && !t.deathT) t.deathT = time;
+      return !t.slashed || (time - (t.deathT || 0)) < 0.55;
+    });
+
+  }
+
+  let lastT = 0;
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016);
+    lastT = ts;
+    update(dt);
+    ctx.clearRect(0, 0, W, H);
+    drawWorldBackground();
+    drawTargets();
+    drawPlayer();
+    drawTrail();
+    drawMinimap();
+    requestAnimationFrame(loop);
+  }
+
+  function pointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      sx: ((clientX - rect.left) / rect.width) * W,
+      sy: ((clientY - rect.top) / rect.height) * H,
+    };
+  }
+
+  function onDown(e) {
+    if (!gameActive || dilemmaLock) return;
+    e.preventDefault();
+    isSlashing = true;
+    const p = pointerPos(e);
+    const w = screenToWorld(p.sx, p.sy);
+    trail = [{ sx: p.sx, sy: p.sy, wx: w.x, wy: w.y, age: 0 }];
+  }
+
+  function onMove(e) {
+    if (!isSlashing || !gameActive) return;
+    e.preventDefault();
+    const p = pointerPos(e);
+    const w = screenToWorld(p.sx, p.sy);
+    const last = trail[trail.length - 1];
+    if (Math.hypot(p.sx - last.sx, p.sy - last.sy) > 4) {
+      trail.push({ sx: p.sx, sy: p.sy, wx: w.x, wy: w.y, age: 0 });
+      if (trail.length > 20) trail.shift();
+      processTrailWorld();
+    }
+  }
+
+  function onUp() {
+    if (!isSlashing) return;
+    isSlashing = false;
+    processTrailWorld();
+    trail = [];
+  }
+
+  function onKeyDown(e) {
+    keys[e.key] = true;
+    if (!gameActive) return;
+    if (dilemmaLock && activeMoralTarget) {
+      if (e.key === "1") { e.preventDefault(); applyMoralChoice("slash"); }
+      if (e.key === "2") { e.preventDefault(); applyMoralChoice("spare"); }
+      return;
+    }
+    if (e.key === " " || e.code === "Space") {
+      e.preventDefault();
+      slashInRange();
+    }
+    if (e.key === "e" || e.key === "E") {
+      const frog = targets.find(t => t.spareOnly && !t.slashed);
+      if (frog) spareFrog(frog);
+    }
+  }
+
+  function onKeyUp(e) {
+    keys[e.key] = false;
+  }
+
+  function setExpiryDate() {
+    const d = new Date();
+    const months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+    el.expiry.textContent =
+      `${String(d.getDate()).padStart(2,"0")} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function startGame() {
+    const nameInput = document.getElementById("player-name").value.trim();
+    playerName = nameInput || "BLADE";
+    el.playerHud.textContent = playerName.toUpperCase();
+    setExpiryDate();
+
+    score = 0;
+    ecosystem = 100;
+    karmaChain = 0;
+    karmaMult = 1;
+    frogCompanion = false;
+    conscience = 100;
+    dilemmaLock = false;
+    activeMoralTarget = null;
+    decisionLog = [];
+    debuffs = { growthSlow: 0, scorePenalty: 0, label: "" };
+    gameActive = true;
+
+    player.x = WORLD_W / 2;
+    player.y = WORLD_H - 130;
+    player.vx = player.vy = 0;
+    player.facing = { x: 0, y: -1 };
+
+    buildGarden();
+
+    el.start.classList.add("hidden");
+    el.win.classList.add("hidden");
+    el.hud.classList.remove("hidden");
+    el.hint.classList.remove("hidden");
+    el.minimap.classList.add("show");
+    el.frogPill.classList.remove("show");
+    el.debuffPill.classList.remove("show");
+    closeMoralPanel();
+    el.mapTitle.classList.add("show");
+    setTimeout(() => el.mapTitle.classList.remove("show"), 4200);
+
+    updateHud();
+    updateKarma();
+  }
+
+  function resetGame() {
+    el.win.classList.add("hidden");
+    startGame();
+  }
+
+  el.moralSlashBtn.addEventListener("click", () => applyMoralChoice("slash"));
+  el.moralSpareBtn.addEventListener("click", () => applyMoralChoice("spare"));
+
+  document.getElementById("btn-start").addEventListener("click", startGame);
+  document.getElementById("btn-replay").addEventListener("click", resetGame);
+  document.getElementById("player-name").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") startGame();
+  });
+
+  canvas.addEventListener("mousedown", onDown);
+  canvas.addEventListener("mousemove", onMove);
+  window.addEventListener("mouseup", onUp);
+  canvas.addEventListener("touchstart", onDown, { passive: false });
+  canvas.addEventListener("touchmove", onMove, { passive: false });
+  window.addEventListener("touchend", onUp);
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(loop);
+})();
+  </script>
+</body>
+</html>
